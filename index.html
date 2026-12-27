@@ -4,15 +4,38 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>SEMMA Tucuruí — Verificação</title>
+<title>SEMMA Tucuruí — Verificação Oficial</title>
 <style>
-html,body{margin:0;height:100%;background:#f1f5f9;font-family:Arial,sans-serif}
-#r{padding:24px;text-align:center;color:#0f172a}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#f1f5f9;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:#0f172a}
+#r{min-height:100%;display:flex;align-items:center;justify-content:center;padding:20px}
+.card{width:100%;max-width:440px;background:#fff;border-radius:14px;border-top:5px solid #065f46;box-shadow:0 10px 28px rgba(15,23,42,.08);padding:28px 24px;text-align:center}
+.brand{font-size:12px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:#065f46;margin-bottom:4px}
+.sub-brand{font-size:11.5px;color:#64748b;margin-bottom:18px}
+.spinner{width:40px;height:40px;margin:0 auto 16px;border:4px solid #e2e8f0;border-top-color:#065f46;border-radius:50%;animation:spin .85s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.msg{font-size:15px;font-weight:600;color:#0f172a;margin:0 0 8px}
+.hint{font-size:13px;color:#475569;line-height:1.5;margin:0}
+.cold{display:none;margin-top:14px;padding:10px 12px;border-radius:8px;background:#fefce8;border:1px solid #fde047;color:#854d0e;font-size:12.5px;line-height:1.45}
+.btn{display:none;margin:16px auto 0;padding:10px 18px;border:0;border-radius:8px;background:#065f46;color:#fff;font-size:13.5px;font-weight:700;cursor:pointer}
+.btn:hover{background:#047857}
+.foot{margin-top:20px;padding-top:12px;border-top:1px solid #e2e8f0;font-size:11px;color:#64748b;line-height:1.45}
 iframe{display:block;border:0;width:100%;height:100%}
 </style>
 </head>
 <body>
-<div id="r">Consultando…</div>
+<div id="r">
+  <div class="card">
+    <div class="brand">SEMMA Tucuruí – PA</div>
+    <div class="sub-brand">Secretaria Municipal de Meio Ambiente</div>
+    <div id="sp" class="spinner" aria-hidden="true"></div>
+    <p id="st" class="msg">Consultando autenticidade do documento…</p>
+    <p id="ht" class="hint">Aguarde enquanto validamos o registro nos sistemas oficiais.</p>
+    <div id="cold" class="cold">O servidor institucional está sendo iniciado (na primeira consulta do dia isso pode levar alguns segundos). Por favor, aguarde…</div>
+    <button id="retry" type="button" class="btn" onclick="location.reload()">🔄 Tentar novamente</button>
+    <div class="foot">Rua B, nº 355, Jardim Paraíso, Tucuruí – PA • CEP 68458-100<br>meioambiente@tucurui.pa.gov.br • Atendimento: seg. a sex., 08h às 14h</div>
+  </div>
+</div>
 <script>
 var BASE = 'https://script.google.com/macros/s/';
 var API = {
@@ -22,7 +45,22 @@ var API = {
   daf_rec: BASE + 'AKfycbxuICw5gsmX3hg9PrkWlLSq1A62J5-Torl9YV4ComHsQXBEKBMSjQeFvIABD4lYAArQSw/exec',
   daf_eq: BASE + 'AKfycbxuICw5gsmX3hg9PrkWlLSq1A62J5-Torl9YV4ComHsQXBEKBMSjQeFvIABD4lYAArQSw/exec'
 };
-var q = new URLSearchParams(location.search), box = document.getElementById('r');
+var q = new URLSearchParams(location.search);
+var box = document.getElementById('r');
+var elSp = document.getElementById('sp');
+var elSt = document.getElementById('st');
+var elHt = document.getElementById('ht');
+var elCold = document.getElementById('cold');
+var elRetry = document.getElementById('retry');
+
+function mostrarEstado(titulo, detalhe, comBotao) {
+  if (elSp) elSp.style.display = 'none';
+  if (elCold) elCold.style.display = 'none';
+  if (elSt) elSt.textContent = titulo;
+  if (elHt) elHt.textContent = detalhe || '';
+  if (elRetry) elRetry.style.display = comBotao ? 'inline-block' : 'none';
+}
+
 var m = q.get('m') || 'protocolo', p = new URLSearchParams({ api: 'html' });
 if (m === 'protocolo') { p.set('acompanhar', q.get('n') || ''); p.set('cod', q.get('cod') || ''); }
 if (m === 'guias') { p.set('v', q.get('v') || ''); }
@@ -48,13 +86,33 @@ addEventListener('message', function (e) {
     .then(function (res) { quadro.contentWindow.postMessage({ id: d.id, res: res }, '*'); })
     .catch(function () { quadro.contentWindow.postMessage({ id: d.id, erro: 'Falha de conexão.' }, '*'); });
 });
+
 if (!API[m] || !temCodigo) {
-  box.textContent = 'Leia o QR Code impresso no documento.';
+  mostrarEstado(
+    'Leia o QR Code impresso no documento.',
+    'Aponte a câmera do celular para o QR Code do protocolo, licença, guia ou ofício emitido pela SEMMA Tucuruí.',
+    false
+  );
 } else {
+  var tCold = setTimeout(function () {
+    if (elCold) elCold.style.display = 'block';
+  }, 10000);
+  var tSlow = setTimeout(function () {
+    if (elRetry) elRetry.style.display = 'inline-block';
+  }, 30000);
+
   fetch(API[m] + '?' + p, { credentials: 'omit' })
     .then(function (r) { return r.json(); })
     .then(function (d) {
-      if (!d.html) { box.textContent = 'Registro não localizado. Procure a SEMMA.'; return; }
+      clearTimeout(tCold); clearTimeout(tSlow);
+      if (!d || !d.html) {
+        mostrarEstado(
+          'Registro não localizado.',
+          'Verifique se o QR Code está íntegro ou procure a SEMMA Tucuruí para confirmação.',
+          true
+        );
+        return;
+      }
       var f = document.createElement('iframe');
       f.title = 'Resultado da verificação';
       f.setAttribute('sandbox', 'allow-scripts allow-popups allow-popups-to-escape-sandbox allow-modals');
@@ -63,7 +121,14 @@ if (!API[m] || !temCodigo) {
       quadro = f;
       box.replaceWith(f);
     })
-    .catch(function () { box.textContent = 'Não foi possível consultar agora. Tente novamente em instantes.'; });
+    .catch(function () {
+      clearTimeout(tCold); clearTimeout(tSlow);
+      mostrarEstado(
+        'Não foi possível consultar agora.',
+        'Houve instabilidade temporária na conexão com o servidor. Tente novamente em instantes.',
+        true
+      );
+    });
 }
 </script>
 </body>
