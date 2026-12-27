@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>SEMMA Tucuruí — Consulta de Protocolo</title>
+<style>
+body{font-family:Arial,sans-serif;background:#f1f5f9;color:#0f172a;margin:0;padding:16px}
+main{max-width:420px;margin:auto;background:#fff;border-radius:12px;padding:20px;border-top:6px solid #065f46}
+h1{font-size:18px;margin:0 0 4px}p.s{color:#475569;margin:0 0 16px;font-size:13px}
+dt{font-size:12px;color:#475569;margin-top:12px}dd{margin:2px 0 0;font-weight:700}
+</style>
+</head>
+<body>
+<main>
+<h1>Secretaria Municipal de Meio Ambiente</h1>
+<p class="s">Tucuruí – PA • Consulta de protocolo</p>
+<div id="r">Consultando…</div>
+</main>
+<script>
+var API = 'https://script.google.com/macros/s/AKfycbwGRsPAUvg56iNhR6ftwp7N2NqGtGfnVna2Ovi9mwX0lyrSfAYOLuxde9QxoCZPKzM0gA/exec';
+var q = new URLSearchParams(location.search), box = document.getElementById('r');
+function msg(t){ box.textContent = t; }
+if (!q.get('n') || !q.get('cod')) {
+  msg('Leia o QR Code impresso na 2ª via do seu protocolo.');
+} else {
+  fetch(API + '?api=acompanhar&n=' + encodeURIComponent(q.get('n')) + '&cod=' + encodeURIComponent(q.get('cod')), { credentials: 'omit' })
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      if (!d.ok) return msg('Protocolo não localizado. Confira o QR Code ou procure a SEMMA.');
+      var dl = document.createElement('dl');
+      [['Protocolo', d.numero], ['Data do registro', d.data], ['Situação', d.status], ['Setor', d.setor], ['Última atualização', d.atualizacao]].forEach(function(x){
+        if (!x[1]) return;
+        var t = document.createElement('dt'), v = document.createElement('dd');
+        t.textContent = x[0]; v.textContent = x[1]; dl.append(t, v);
+      });
+      box.replaceChildren(dl);
+    })
+    .catch(function(){ msg('Não foi possível consultar agora. Tente novamente em instantes.'); });
+}
+</script>
+</body>
+</html>
