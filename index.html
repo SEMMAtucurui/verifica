@@ -18,14 +18,36 @@ var BASE = 'https://script.google.com/macros/s/';
 var API = {
   protocolo: BASE + 'AKfycbwGRsPAUvg56iNhR6ftwp7N2NqGtGfnVna2Ovi9mwX0lyrSfAYOLuxde9QxoCZPKzM0gA/exec',
   guias: BASE + 'AKfycbw6zlChtdEK7V-nAb8RnauwiamjyOmfuoQxVMGpZ9KK_EG8Y4_CgBJgtealHQXYTkgW/exec',
-  dca: BASE + 'AKfycbzHYmuINlBR6xAhrv0UlHlFzz1L_75e9NyWL7vCut51w-1RbL-TupWNPyUrXeo3sibS/exec'
+  dca: BASE + 'AKfycbzHYmuINlBR6xAhrv0UlHlFzz1L_75e9NyWL7vCut51w-1RbL-TupWNPyUrXeo3sibS/exec',
+  daf_rec: BASE + 'AKfycbxuICw5gsmX3hg9PrkWlLSq1A62J5-Torl9YV4ComHsQXBEKBMSjQeFvIABD4lYAArQSw/exec',
+  daf_eq: BASE + 'AKfycbxuICw5gsmX3hg9PrkWlLSq1A62J5-Torl9YV4ComHsQXBEKBMSjQeFvIABD4lYAArQSw/exec'
 };
 var q = new URLSearchParams(location.search), box = document.getElementById('r');
 var m = q.get('m') || 'protocolo', p = new URLSearchParams({ api: 'html' });
 if (m === 'protocolo') { p.set('acompanhar', q.get('n') || ''); p.set('cod', q.get('cod') || ''); }
 if (m === 'guias') { p.set('v', q.get('v') || ''); }
 if (m === 'dca') { p.set('validar', q.get('validar') || ''); }
-var temCodigo = q.get('cod') || q.get('v') || q.get('validar');
+if (m === 'daf_rec') { p.set('confirmar_recebimento', q.get('id') || ''); }
+if (m === 'daf_eq') { p.set('baixa_equatorial', q.get('id') || ''); }
+var temCodigo = q.get('cod') || q.get('v') || q.get('validar') || q.get('id');
+
+// Dentro da tela, google.script.run não existe: os envios do DAF passam por aqui
+var PONTE = '<scr' + 'ipt>(function(){var f={},n=0;function r(ok,er){return new Proxy({},{get:function(_,k){' +
+  'if(k==="withSuccessHandler")return function(h){return r(h,er)};' +
+  'if(k==="withFailureHandler")return function(h){return r(ok,h)};' +
+  'return function(){var id=++n;f[id]={ok:ok,er:er};parent.postMessage({id:id,fn:k,args:[].slice.call(arguments)},"*")}}})}' +
+  'addEventListener("message",function(e){if(e.source!==parent)return;var d=e.data,c=f[d.id];if(!c)return;' +
+  'if(d.erro){c.er&&c.er(new Error(d.erro))}else{c.ok&&c.ok(d.res)}});' +
+  'window.google={script:{get run(){return r()}}}})()</scr' + 'ipt>';
+var quadro = null;
+addEventListener('message', function (e) {
+  if (!quadro || e.source !== quadro.contentWindow || m.indexOf('daf_') !== 0) return;
+  var d = e.data;
+  fetch(API[m], { method: 'POST', credentials: 'omit', body: JSON.stringify({ fn: d.fn, args: d.args }) })
+    .then(function (r) { return r.json(); })
+    .then(function (res) { quadro.contentWindow.postMessage({ id: d.id, res: res }, '*'); })
+    .catch(function () { quadro.contentWindow.postMessage({ id: d.id, erro: 'Falha de conexão.' }, '*'); });
+});
 if (!API[m] || !temCodigo) {
   box.textContent = 'Leia o QR Code impresso no documento.';
 } else {
@@ -36,7 +58,9 @@ if (!API[m] || !temCodigo) {
       var f = document.createElement('iframe');
       f.title = 'Resultado da verificação';
       f.setAttribute('sandbox', 'allow-scripts allow-popups allow-popups-to-escape-sandbox allow-modals');
-      f.srcdoc = '<meta name="viewport" content="width=device-width, initial-scale=1">' + d.html;
+      var extra = '<meta name="viewport" content="width=device-width, initial-scale=1">' + (m.indexOf('daf_') === 0 ? PONTE : '');
+      f.srcdoc = /<head[^>]*>/i.test(d.html) ? d.html.replace(/<head[^>]*>/i, function (h) { return h + extra; }) : extra + d.html;
+      quadro = f;
       box.replaceWith(f);
     })
     .catch(function () { box.textContent = 'Não foi possível consultar agora. Tente novamente em instantes.'; });
