@@ -4,40 +4,42 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>SEMMA Tucuruí — Consulta de Protocolo</title>
+<title>SEMMA Tucuruí — Verificação</title>
 <style>
-body{font-family:Arial,sans-serif;background:#f1f5f9;color:#0f172a;margin:0;padding:16px}
-main{max-width:420px;margin:auto;background:#fff;border-radius:12px;padding:20px;border-top:6px solid #065f46}
-h1{font-size:18px;margin:0 0 4px}p.s{color:#475569;margin:0 0 16px;font-size:13px}
-dt{font-size:12px;color:#475569;margin-top:12px}dd{margin:2px 0 0;font-weight:700}
+html,body{margin:0;height:100%;background:#f1f5f9;font-family:Arial,sans-serif}
+#r{padding:24px;text-align:center;color:#0f172a}
+iframe{display:block;border:0;width:100%;height:100%}
 </style>
 </head>
 <body>
-<main>
-<h1>Secretaria Municipal de Meio Ambiente</h1>
-<p class="s">Tucuruí – PA • Consulta de protocolo</p>
 <div id="r">Consultando…</div>
-</main>
 <script>
-var API = 'https://script.google.com/macros/s/AKfycbwGRsPAUvg56iNhR6ftwp7N2NqGtGfnVna2Ovi9mwX0lyrSfAYOLuxde9QxoCZPKzM0gA/exec';
+var BASE = 'https://script.google.com/macros/s/';
+var API = {
+  protocolo: BASE + 'AKfycbwGRsPAUvg56iNhR6ftwp7N2NqGtGfnVna2Ovi9mwX0lyrSfAYOLuxde9QxoCZPKzM0gA/exec',
+  guias: BASE + 'AKfycbw6zlChtdEK7V-nAb8RnauwiamjyOmfuoQxVMGpZ9KK_EG8Y4_CgBJgtealHQXYTkgW/exec',
+  dca: BASE + 'AKfycbzHYmuINlBR6xAhrv0UlHlFzz1L_75e9NyWL7vCut51w-1RbL-TupWNPyUrXeo3sibS/exec'
+};
 var q = new URLSearchParams(location.search), box = document.getElementById('r');
-function msg(t){ box.textContent = t; }
-if (!q.get('n') || !q.get('cod')) {
-  msg('Leia o QR Code impresso na 2ª via do seu protocolo.');
+var m = q.get('m') || 'protocolo', p = new URLSearchParams({ api: 'html' });
+if (m === 'protocolo') { p.set('acompanhar', q.get('n') || ''); p.set('cod', q.get('cod') || ''); }
+if (m === 'guias') { p.set('v', q.get('v') || ''); }
+if (m === 'dca') { p.set('validar', q.get('validar') || ''); }
+var temCodigo = q.get('cod') || q.get('v') || q.get('validar');
+if (!API[m] || !temCodigo) {
+  box.textContent = 'Leia o QR Code impresso no documento.';
 } else {
-  fetch(API + '?api=acompanhar&n=' + encodeURIComponent(q.get('n')) + '&cod=' + encodeURIComponent(q.get('cod')), { credentials: 'omit' })
-    .then(function(r){ return r.json(); })
-    .then(function(d){
-      if (!d.ok) return msg('Protocolo não localizado. Confira o QR Code ou procure a SEMMA.');
-      var dl = document.createElement('dl');
-      [['Protocolo', d.numero], ['Data do registro', d.data], ['Situação', d.status], ['Setor', d.setor], ['Última atualização', d.atualizacao]].forEach(function(x){
-        if (!x[1]) return;
-        var t = document.createElement('dt'), v = document.createElement('dd');
-        t.textContent = x[0]; v.textContent = x[1]; dl.append(t, v);
-      });
-      box.replaceChildren(dl);
+  fetch(API[m] + '?' + p, { credentials: 'omit' })
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      if (!d.html) { box.textContent = 'Registro não localizado. Procure a SEMMA.'; return; }
+      var f = document.createElement('iframe');
+      f.title = 'Resultado da verificação';
+      f.setAttribute('sandbox', 'allow-scripts allow-popups allow-popups-to-escape-sandbox allow-modals');
+      f.srcdoc = '<meta name="viewport" content="width=device-width, initial-scale=1">' + d.html;
+      box.replaceWith(f);
     })
-    .catch(function(){ msg('Não foi possível consultar agora. Tente novamente em instantes.'); });
+    .catch(function () { box.textContent = 'Não foi possível consultar agora. Tente novamente em instantes.'; });
 }
 </script>
 </body>
