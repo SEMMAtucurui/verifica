@@ -69,22 +69,38 @@ if (m === 'daf_rec') { p.set('confirmar_recebimento', q.get('id') || ''); }
 if (m === 'daf_eq') { p.set('baixa_equatorial', q.get('id') || ''); }
 var temCodigo = q.get('cod') || q.get('v') || q.get('validar') || q.get('id');
 
-// Dentro da tela, google.script.run não existe: os envios do DAF passam por aqui
-var PONTE = '<scr' + 'ipt>(function(){var f={},n=0;function r(ok,er){return new Proxy({},{get:function(_,k){' +
+// Dentro da tela sandboxed (srcdoc), google.script.run não existe: ponte segura com origem restrita, token de sessão e whitelist DAF
+var PARENT_ORIGIN = (location.origin && location.origin !== 'null') ? location.origin : 'https://semmatucurui.github.io';
+var BRIDGE_TOK = (function () {
+  try {
+    var b = new Uint8Array(16);
+    crypto.getRandomValues(b);
+    return Array.prototype.map.call(b, function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+  } catch (e) {
+    return String(Date.now()) + '-' + Math.random().toString(36).slice(2);
+  }
+})();
+var ALLOWED_DAF_FNS = {
+  gravarConfirmacaoRecebimentoDAF: true,
+  registrarBaixaEquatorialDAF: true
+};
+var PONTE = '<scr' + 'ipt>(function(){var f={},n=0,O=' + JSON.stringify(PARENT_ORIGIN) + ',T=' + JSON.stringify(BRIDGE_TOK) + ';function r(ok,er){return new Proxy({},{get:function(_,k){' +
   'if(k==="withSuccessHandler")return function(h){return r(h,er)};' +
   'if(k==="withFailureHandler")return function(h){return r(ok,h)};' +
-  'return function(){var id=++n;f[id]={ok:ok,er:er};parent.postMessage({id:id,fn:k,args:[].slice.call(arguments)},"*")}}})}' +
-  'addEventListener("message",function(e){if(e.source!==parent)return;var d=e.data,c=f[d.id];if(!c)return;' +
+  'return function(){var id=++n;f[id]={ok:ok,er:er};parent.postMessage({_bt:T,id:id,fn:k,args:[].slice.call(arguments)},O)}}})}' +
+  'addEventListener("message",function(e){if(e.source!==parent||e.origin!==O)return;var d=e.data;if(!d||d._bt!==T)return;var c=f[d.id];if(!c)return;delete f[d.id];' +
   'if(d.erro){c.er&&c.er(new Error(d.erro))}else{c.ok&&c.ok(d.res)}});' +
   'window.google={script:{get run(){return r()}}}})()</scr' + 'ipt>';
 var quadro = null;
 addEventListener('message', function (e) {
   if (!quadro || e.source !== quadro.contentWindow || m.indexOf('daf_') !== 0) return;
   var d = e.data;
+  if (!d || d._bt !== BRIDGE_TOK || !ALLOWED_DAF_FNS[d.fn]) return;
+  // Iframe srcdoc sandboxed sem allow-same-origin tem origem opaca "null"; o retorno é autenticado por _bt + verificação de e.origin no filho
   fetch(API[m], { method: 'POST', credentials: 'omit', body: JSON.stringify({ fn: d.fn, args: d.args }) })
     .then(function (r) { return r.json(); })
-    .then(function (res) { quadro.contentWindow.postMessage({ id: d.id, res: res }, '*'); })
-    .catch(function () { quadro.contentWindow.postMessage({ id: d.id, erro: 'Falha de conexão.' }, '*'); });
+    .then(function (res) { quadro.contentWindow.postMessage({ _bt: BRIDGE_TOK, id: d.id, res: res }, '*'); })
+    .catch(function () { quadro.contentWindow.postMessage({ _bt: BRIDGE_TOK, id: d.id, erro: 'Falha de conexão.' }, '*'); });
 });
 
 if (!API[m] || !temCodigo) {
